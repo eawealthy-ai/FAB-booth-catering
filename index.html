@@ -549,9 +549,9 @@ function menuFor(line){return S.menus.find(m=>m.id===line.menuId)||S.menus.find(
 function defaultPL(e){
   const days=sortedDates(e).length||1;
   if(e.format==="Booth"){
-    const c=calcFeas(e),r=v=>Math.round(v/days*100)/100;
+    const c=calcFeas(e),r=()=>0;
     if(c.lines)return {sales:[],cateringFee:0,otherCosts:c.items.map(x=>({label:x.l,amount:r(x.v)})),saved:false};
-    return {sales:(e.packages||[]).map(p=>({menuId:p.menuId||"",name:p.name,price:n(p.price),qty:Math.round(n(p.qty)/days)})),cateringFee:0,
+    return {sales:(e.packages||[]).map(p=>({menuId:p.menuId||"",name:p.name,price:n(p.price),qty:0})),cateringFee:0,
       otherCosts:[["ค่าแรง",c.labor],["OT",c.ot],["เบี้ยเลี้ยง",c.allow],["ค่าที่พัก",c.hotel],["ค่าเช่าบูธ",c.rent],["ค่ารถขนส่ง",c.transport],["ค่าอื่น ๆ (น้ำแข็ง ฯลฯ)",c.other]]
         .map(([l,v])=>({label:l,amount:r(v)})),saved:false};
   }
