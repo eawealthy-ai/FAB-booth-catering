@@ -52,6 +52,7 @@ The site is published at `https://eawealthy-ai.github.io/FAB-booth-catering/`.
 These rules are enforced in Postgres (RLS), not only in the UI.
 
 ## Files
+- `DEVELOPER.md` — architecture, data model, business rules and code map for developers
 - `index.html` — the app
 - `js/config.js` — Supabase URL and publishable (anon) key; safe to be public because every table uses RLS
 - `js/supabase-shim.js` — login screen and the data/storage adapter used by the app
