@@ -479,7 +479,7 @@ const inlineFc=()=>INLINE_FC_BRANDS.includes(S.brand);
 const blankFc=()=>Object.fromEntries(FC_ROWS.map(([k])=>[k,null]));
 const formFc=e=>inlineFc()?(e.feasFc||blankFc()):fcNow();
 const fcMissing=()=>!S.fc||FC_ROWS.some(([k])=>S.fc[k]===null||S.fc[k]===undefined||S.fc[k]==="");
-const TSC_LINES=[["personnel","ค่าใช้จ่ายบุคลากร / COL / ที่พัก / น้ำมันรถ"],["rent","ค่าเช่าพื้นที่บูธ"],["setup","Set up / ก่อสร้างติดตั้งสถานที่บูธ"],["pos","ค่าเช่า POS"],["coffee","ค่าเช่าเครื่องกาแฟ"],["media","ค่าผลิตสื่อตกแต่งบูธ"],["carRent","ค่าเช่ารถ"],["transport","ค่ารถขนของ"]];
+const TSC_LINES=[["personnel","ค่าใช้จ่ายบุคลากร / COL / ที่พัก / น้ำมันรถ"],["rent","ค่าเช่าพื้นที่บูธ"],["setup","Set up / ก่อสร้างติดตั้งสถานที่บูธ"],["pos","ค่าเช่า POS"],["coffee","ค่าเช่าเครื่องกาแฟ"],["media","ค่าผลิตสื่อตกแต่งบูธ"],["equip","ค่าเช่าอุปกรณ์"],["lpg","LPG / แก๊ส"],["carRent","ค่าเช่ารถ"],["transport","ค่ารถขนของ"]];
 function calcFeasLines(e){
   const fe=e.feas||{},L=fe.lines||{},days=sortedDates(e).length||1,vatIn=e.vatIncluded!==false;
   const gross=n(fe.salesPerDay)*days,net=vatIn?gross/(1+VAT):gross,fp=n(fe.foodPct),food=net*fp;
