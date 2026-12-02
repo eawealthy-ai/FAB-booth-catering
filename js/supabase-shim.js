@@ -183,6 +183,16 @@
     }
     return out;
   }
+  // Retry a write once after refreshing the login session (expired/lost token → HTTP 401).
+  async function run(q) {
+    let r = await q();
+    if (r.error && (r.status === 401 || /jwt|token|permission denied for table/i.test(r.error.message || ""))) {
+      const { data } = await sb.auth.refreshSession().catch(() => ({ data: null }));
+      if (data && data.session) r = await q();
+      else { const x = new Error("session expired"); x.code = "unauthenticated"; throw x; }
+    }
+    return r;
+  }
   function rowId(t, row) { const c = TABLES[t].idCol || "id"; return String(row[c]); }
 
   function err(e) {
@@ -251,21 +261,21 @@
         }
         const t = TABLES[p.kind];
         const row = { ...toRow(p.kind, body), ...(p.defaults || {}), ...p.match };
-        const { data, error } = await sb.from(t.table).upsert(row).select();
+        const { data, error } = await run(() => sb.from(t.table).upsert(row).select());
         if (error) throw err(error);
         if (!data || !data.length) throw err({ code: "42501" });
         (listeners.get(t.table) || []).forEach(fn => fn());
       },
       async update(body) {
         const t = TABLES[p.kind];
-        const { data, error } = await sb.from(t.table).update(toRow(p.kind, body)).match(p.match).select();
+        const { data, error } = await run(() => sb.from(t.table).update(toRow(p.kind, body)).match(p.match).select());
         if (error) throw err(error);
         if (!data || !data.length) throw err({ code: "42501" });
         (listeners.get(t.table) || []).forEach(fn => fn());
       },
       async delete() {
         const t = TABLES[p.kind];
-        const { error } = await sb.from(t.table).delete().match(p.match);
+        const { error } = await run(() => sb.from(t.table).delete().match(p.match));
         if (error) throw err(error);
         (listeners.get(t.table) || []).forEach(fn => fn());
       },

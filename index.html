@@ -666,7 +666,7 @@ function subscribePL(){
 }
 async function write(fn,okMsg){
   try{await fn();if(okMsg)toast(okMsg);return true}
-  catch(e){toast(e?.code==="invalid_argument"?"บันทึกไม่ได้: บัญชีนี้มีสิทธิ์ดูอย่างเดียว":"บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง");return false}
+  catch(e){toast(e?.code==="unauthenticated"?"หมดเวลาเข้าสู่ระบบ — กดออกจากระบบแล้วเข้าสู่ระบบใหม่ (ข้อมูลที่กรอกยังไม่ถูกบันทึก)":e?.code==="invalid_argument"?"บันทึกไม่ได้: บัญชีนี้ไม่มีสิทธิ์ หรืองานถูกล็อกแล้ว":"บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง");return false}
 }
 
 /* ---------- navigation ---------- */
