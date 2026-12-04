@@ -1479,7 +1479,7 @@ async function loadAllEvents(){
 function viewOverall(){
   const y=S.ovYear||(S.ovYear=+today().slice(0,4));
   if(!S.allEvents){if(!S.allLoading)loadAllEvents();return `<div class="empty">กำลังโหลดข้อมูลทั้ง 2 แบรนด์…</div>`}
-  const brands=Object.keys(BRANDS),f=y+"-01-01",t=y+"-12-31";
+  const om=S.ovMonth||"",brands=Object.keys(BRANDS),f=om?y+"-"+om+"-01":y+"-01-01",t=om?monthEnd(y+"-"+om):y+"-12-31",per0=om?TH_MF[+om-1]+" ":"";
   const per={};brands.forEach(b=>{const rows=rangeRows(f,t,S.allEvents[b]||[]);per[b]={rows,t:monthTotals(rows)}});
   const all=brands.reduce((a,b)=>{const x=per[b].t;for(const k of["tg","g","net","cogs","np","booth","boothDays","cat","done"])a[k]+=x[k];return a},{tg:0,g:0,net:0,cogs:0,np:0,booth:0,boothDays:0,cat:0,done:0});
   const months=Array.from({length:12},(_,i)=>y+"-"+String(i+1).padStart(2,"0"));
@@ -1488,8 +1488,9 @@ function viewOverall(){
   const dot=b=>`<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${BRAND_DOT[b]};vertical-align:middle;margin-right:6px"></span>`;
   const card=(l,v,sub,cls="")=>`<div class="panel kpi"><div class="sectionlabel">${l}</div><div class="num kv-num ${cls}">${v}</div><div class="muted" style="font-size:.82rem">${sub}</div></div>`;
   return `<div class="row" style="justify-content:space-between">
-    <div><div class="sectionlabel">Overall performance</div><h1>ภาพรวม 2 แบรนด์ ปี ${y+543}</h1></div>
-    <div class="row"><button class="btn sec small" data-ovy="-1" type="button" aria-label="ปีก่อน">‹</button><b>${y+543}</b><button class="btn sec small" data-ovy="1" type="button" aria-label="ปีถัดไป">›</button>
+    <div><div class="sectionlabel">Overall performance</div><h1>ภาพรวม 2 แบรนด์ ${om?per0+(y+543):"ปี "+(y+543)}</h1></div>
+    <div class="row"><select id="ovMonth" aria-label="เลือกเดือน" style="width:auto"><option value="">ทั้งปี</option>${TH_MF.map((m,i)=>{const v=String(i+1).padStart(2,"0");return `<option value="${v}"${om===v?" selected":""}>${m}</option>`}).join("")}</select>
+      <button class="btn sec small" data-ovy="-1" type="button" aria-label="ปีก่อน">‹</button><b>${y+543}</b><button class="btn sec small" data-ovy="1" type="button" aria-label="ปีถัดไป">›</button>
       <button class="btn sec small" id="ovRefresh" type="button">รีเฟรช</button></div></div>
   <div class="grid kpis">
     ${card("จำนวนงาน",fmt(all.booth+all.cat)+" งาน",`บูธ ${fmt(all.booth)} งาน (${fmt(all.boothDays)} วัน) · Catering ${fmt(all.cat)} งาน`)}
@@ -1497,14 +1498,14 @@ function viewOverall(){
     ${card("กำไร/ขาดทุนสุทธิ","฿"+fmt(all.np),all.net?`${pct(all.np,all.net)} ของยอดขายก่อน VAT`:"",all.np<0?"neg":all.np>0?"pos":"")}
     ${card("กรอกยอดแล้ว",`${all.done}/${brands.reduce((a,b)=>a+per[b].rows.length,0)} งาน`,all.net?`Food cost ${pct(all.cogs,all.net)}`:"")}
   </div>
-  <section style="display:flex;flex-direction:column;gap:10px"><h2>แยกตามแบรนด์</h2>
+  <section style="display:flex;flex-direction:column;gap:10px"><h2>แยกตามแบรนด์${om?" · "+per0+(y+543):""}</h2>
   <div class="tbl-wrap"><table class="rt"><thead><tr><th>แบรนด์</th><th class="r">บูธ</th><th class="r">Catering</th><th class="r">Target / มูลค่างาน</th><th class="r">ยอดขาย (inc. VAT)</th><th class="r">% Target</th><th class="r">กำไร/ขาดทุน</th><th class="r">%</th><th class="r">สัดส่วนยอดขาย</th></tr></thead><tbody>
     ${brands.map(b=>{const x=per[b].t;return `<tr><td>${dot(b)}<b>${esc(BRANDS[b].name)}</b></td><td class="r num">${fmt(x.booth)}</td><td class="r num">${fmt(x.cat)}</td><td class="r num">${fmt(x.tg)}</td><td class="r num">${fmt(x.g)}</td><td class="r num">${pct(x.g,x.tg)}</td><td class="r num ${x.np<0?"neg":"pos"}">${fmt(x.np)}</td><td class="r num">${pct(x.np,x.net)}</td><td class="r num">${pct(x.g,all.g)}</td></tr>`}).join("")}
     <tr class="total"><td>รวม</td><td class="r num">${fmt(all.booth)}</td><td class="r num">${fmt(all.cat)}</td><td class="r num">${fmt(all.tg)}</td><td class="r num">${fmt(all.g)}</td><td class="r num">${pct(all.g,all.tg)}</td><td class="r num ${all.np<0?"neg":"pos"}">${fmt(all.np)}</td><td class="r num">${pct(all.np,all.net)}</td><td class="r num">${all.g?"100%":"–"}</td></tr>
   </tbody></table></div></section>
   <section class="panel" style="display:flex;flex-direction:column;gap:8px"><div class="row" style="justify-content:space-between"><h2>ยอดขายรายเดือน</h2>
     <div class="row muted" style="font-size:.8rem;gap:12px">${brands.map(b=>`<span>${dot(b)}${esc(BRANDS[b].name)}</span>`).join("")}<span><span style="display:inline-block;width:10px;height:10px;border:1.5px dashed var(--muted);border-radius:2px;vertical-align:middle;margin-right:6px"></span>Target</span></div></div>
-    ${mdata.map(r=>`<div style="display:grid;grid-template-columns:44px minmax(0,1fr) 96px;gap:10px;align-items:center;font-size:.86rem">
+    ${mdata.map(r=>`<div data-ovm="${r.ym.slice(5)}" style="display:grid;grid-template-columns:44px minmax(0,1fr) 96px;gap:10px;align-items:center;font-size:.86rem;cursor:pointer;border-radius:6px;${om===r.ym.slice(5)?"background:var(--brand-soft);outline:2px solid var(--brand-2);":om?"opacity:.55;":""}">
       <div class="muted">${TH_M[+r.ym.slice(5)-1]}</div>
       <div style="position:relative;height:18px;background:var(--soft);border-radius:4px;overflow:hidden">
         <div style="position:absolute;inset:0 auto 0 0;width:${(r.tg/max*100).toFixed(2)}%;border:1.5px dashed var(--muted);border-radius:4px"></div>
@@ -1512,7 +1513,7 @@ function viewOverall(){
       <div class="num" style="text-align:right">${r.g?fmt(r.g):"–"}</div></div>`).join("")}
   </section>
   <div class="tbl-wrap"><table><thead><tr><th>เดือน</th>${brands.map(b=>`<th class="r">${esc(BRANDS[b].name)}</th>`).join("")}<th class="r">ยอดขายรวม</th><th class="r">Target</th><th class="r">กำไร/ขาดทุน</th><th class="r">%</th></tr></thead><tbody>
-    ${mdata.map(r=>`<tr><td>${TH_MF[+r.ym.slice(5)-1]}</td>${brands.map(b=>`<td class="r num">${r[b].g?fmt(r[b].g):"–"}</td>`).join("")}<td class="r num">${r.g?fmt(r.g):"–"}</td><td class="r num">${r.tg?fmt(r.tg):"–"}</td><td class="r num ${r.np<0?"neg":r.np>0?"pos":""}">${r.g?fmt(r.np):"–"}</td><td class="r num">${r.g?pct(r.np,r.net):"–"}</td></tr>`).join("")}
+    ${mdata.map(r=>`<tr data-ovm="${r.ym.slice(5)}" style="cursor:pointer${om===r.ym.slice(5)?";background:var(--brand-soft);font-weight:700":""}"><td>${TH_MF[+r.ym.slice(5)-1]}</td>${brands.map(b=>`<td class="r num">${r[b].g?fmt(r[b].g):"–"}</td>`).join("")}<td class="r num">${r.g?fmt(r.g):"–"}</td><td class="r num">${r.tg?fmt(r.tg):"–"}</td><td class="r num ${r.np<0?"neg":r.np>0?"pos":""}">${r.g?fmt(r.np):"–"}</td><td class="r num">${r.g?pct(r.np,r.net):"–"}</td></tr>`).join("")}
     <tr class="total"><td>รวมทั้งปี</td>${brands.map(b=>`<td class="r num">${fmt(per[b].t.g)}</td>`).join("")}<td class="r num">${fmt(all.g)}</td><td class="r num">${fmt(all.tg)}</td><td class="r num ${all.np<0?"neg":"pos"}">${fmt(all.np)}</td><td class="r num">${pct(all.np,all.net)}</td></tr>
   </tbody></table></div>
   ${(()=>{const bf=S.ovBrand||"all",list=brands.filter(b=>bf==="all"||bf===b).flatMap(b=>per[b].rows.map(r=>({...r,b}))).sort((x,y)=>x.days[0].localeCompare(y.days[0]));
@@ -1525,10 +1526,10 @@ function viewOverall(){
       <td>${esc(r.e.format)}</td><td><span class="pill ${cls}">${lab}</span></td>
       <td class="r num">${fmt(r.tg)}</td><td class="r num ${bn!=null?(bn<0?"neg":"pos"):""}">${bn!=null?fmt(bn):"–"}</td>
       <td class="r num">${r.a?fmt(r.a.gross):"–"}</td><td class="r num ${r.a?(n(r.a.np)<0?"neg":"pos"):""}">${r.a?fmt(r.a.np):"–"}</td><td class="r num">${r.a?pct(r.a.np,r.a.net):"–"}</td></tr>`}).join("");
-    return `<section style="display:flex;flex-direction:column;gap:10px"><div class="row" style="justify-content:space-between"><h2>รายละเอียดงาน</h2>
+    return `<section style="display:flex;flex-direction:column;gap:10px"><div class="row" style="justify-content:space-between"><h2>รายละเอียดงาน${om?" · "+per0+(y+543):""}</h2>
       <div class="row" style="gap:6px">${[["all","ทั้งหมด"],...brands.map(b=>[b,BRANDS[b].name])].map(([k,l])=>`<button type="button" class="fbtn" data-ovb="${k}" aria-pressed="${bf===k}">${l}</button>`).join("")}</div></div>
       ${list.length?`<div class="tbl-wrap"><table class="rt"><thead><tr><th>แบรนด์</th><th>วันที่</th><th>งาน</th><th>รูปแบบ</th><th>สถานะ</th><th class="r">Target / มูลค่างาน</th><th class="r">Budget กำไร</th><th class="r">ยอดขาย (inc. VAT)</th><th class="r">กำไร/ขาดทุน</th><th class="r">%</th></tr></thead><tbody>${body}
-      <tr class="total"><td colspan="5">รวม ${list.length} งาน</td><td class="r num">${fmt(T.tg)}</td><td class="r num">${fmt(T.bnp)}</td><td class="r num">${fmt(T.g)}</td><td class="r num ${T.np<0?"neg":"pos"}">${fmt(T.np)}</td><td class="r num">${pct(T.np,T.net)}</td></tr></tbody></table></div>`:`<div class="empty">ไม่มีงานในปีนี้</div>`}
+      <tr class="total"><td colspan="5">รวม ${list.length} งาน</td><td class="r num">${fmt(T.tg)}</td><td class="r num">${fmt(T.bnp)}</td><td class="r num">${fmt(T.g)}</td><td class="r num ${T.np<0?"neg":"pos"}">${fmt(T.np)}</td><td class="r num">${pct(T.np,T.net)}</td></tr></tbody></table></div>`:`<div class="empty">ไม่มีงานใน${om?"เดือนนี้":"ปีนี้"}</div>`}
     </section>`})()}
   <p class="muted" style="margin:0;font-size:.8rem">ยอดขาย/กำไร มาจาก P&amp;L ที่บันทึกแล้ว · % คิดจากยอดขายก่อน VAT · บูธนับตามวันที่ออกบูธ · Catering นับตามวันแรก · ไม่รวมงานที่ยกเลิก${S.allAt?` · ข้อมูล ณ ${S.allAt.toLocaleTimeString("th-TH",{hour:"2-digit",minute:"2-digit"})}`:""}</p>`;
 }
@@ -1909,6 +1910,8 @@ function bind(){
   }
   if(S.view==="overall"){
     on("[data-ovy]","click",ev=>{S.ovYear+= +ev.currentTarget.dataset.ovy;render()});
+    if($("#ovMonth"))$("#ovMonth").onchange=ev=>{S.ovMonth=ev.target.value;render()};
+    on("[data-ovm]","click",ev=>{const m=ev.currentTarget.dataset.ovm;S.ovMonth=S.ovMonth===m?"":m;render();window.scrollTo({top:0,behavior:"smooth"})});
     if($("#ovRefresh"))$("#ovRefresh").onclick=()=>loadAllEvents();
     if($("#unlockReq"))$("#unlockReq").onclick=async()=>{const e=S.events.find(x=>x.id===S.eventId);if(!e)return;await logAct("unlockreq",e,($("#unlockWhy")?.value||"").trim());toast("ส่งคำขอให้ Admin แล้ว")};
     on("[data-unlock]","click",async ev=>{const e=S.events.find(x=>x.id===S.eventId);if(!e)return;const k=+ev.currentTarget.dataset.unlock,u=addDays(today(),k-1);
