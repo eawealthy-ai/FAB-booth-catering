@@ -549,13 +549,13 @@ const CATS=[["bev","เครื่องดื่ม","#4a63d8"],["merch","Merc
 function salesCat(x){const m=x.menuId?S.menus.find(mm=>mm.id===x.menuId):null;if(m&&m.category)return m.category;if(/แก้ว|merch|tumbler|ทัมเบลอร์/i.test(x.name||""))return "merch";return m?"bev":"other"}
 function mixOf(sales){const o={bev:{g:0,q:0},merch:{g:0,q:0},other:{g:0,q:0}};(sales||[]).forEach(x=>{const q=n(x.qty);if(!q)return;const c=o[salesCat(x)]||o.other;c.g+=q*n(x.price);c.q+=q});return o}
 function addMix(a,b){if(!b)return a;for(const k in b){a[k]=a[k]||{g:0,q:0};a[k].g+=n(b[k].g);a[k].q+=n(b[k].q)}return a}
-function catPanel(mix,title,sub){const tot=CATS.reduce((a,[k])=>a+(mix[k]?.g||0),0);if(!tot)return "";
+function catPanel(mix,title,sub,forPdf){const tot=CATS.reduce((a,[k])=>a+(mix[k]?.g||0),0);if(!tot)return "";
   const parts=CATS.filter(([k])=>mix[k]&&mix[k].g).map(([k,l,c])=>({l,v:mix[k].g,q:mix[k].q,c}));
-  return `<section class="panel" style="display:flex;flex-direction:column;gap:12px"><div><h2 style="margin:0">${title}</h2><div class="muted" style="font-size:.85rem">${sub}</div></div>
-    <div style="display:flex;flex-wrap:wrap;gap:18px;align-items:center">${pieSvg(parts,180,["ยอดขาย","฿"+fmt(tot)])}
-    <div style="flex:1 1 240px;min-width:0">${parts.map((p,i)=>`<div style="display:grid;grid-template-columns:12px minmax(0,1fr) auto;gap:8px;align-items:center;padding:7px 0;border-top:${i?"1px solid var(--line)":"0"}">
-      <span style="width:12px;height:12px;border-radius:3px;background:${p.c}"></span><span><b>${p.l}</b><span class="muted"> · ${fmt(p.q)} ชิ้น</span></span>
-      <span class="num" style="white-space:nowrap;text-align:right">${fmt(p.v)} <b style="display:inline-block;min-width:48px">${(p.v/tot*100).toFixed(1)}%</b></span></div>`).join("")}</div></div></section>`}
+  return `<section class="${forPdf?"":"panel"}" style="display:flex;flex-direction:column;gap:12px;${forPdf?"break-inside:avoid":""}"><div><h2 style="margin:0;${forPdf?"font-size:15px":""}">${title}</h2><div style="color:var(--muted);font-size:${forPdf?"11px":".85rem"}">${sub}</div></div>
+    <div style="display:flex;flex-wrap:wrap;gap:18px;align-items:center">${pieSvg(parts,forPdf?150:180,["ยอดขาย","฿"+fmt(tot)])}
+    <div style="flex:1 1 240px;min-width:0">${parts.map((p,i)=>`<div style="display:grid;grid-template-columns:12px minmax(0,1fr) auto;gap:8px;align-items:center;padding:7px 0;border-top:${i?"1px solid var(--line)":"0"};${forPdf?"font-size:12px":""}">
+      <span style="width:12px;height:12px;border-radius:3px;background:${p.c}"></span><span><b>${p.l}</b><span style="color:var(--muted)"> · ${fmt(p.q)} ชิ้น</span></span>
+      <span style="font-family:var(--f-num);white-space:nowrap;text-align:right">${fmt(p.v)} <b style="display:inline-block;min-width:48px">${(p.v/tot*100).toFixed(1)}%</b></span></div>`).join("")}</div></div></section>`}
 function menuFor(line){return S.menus.find(m=>m.id===line.menuId)||S.menus.find(m=>m.name===line.name)}
 function defaultPL(e){
   const days=sortedDates(e).length||1;
@@ -1377,6 +1377,7 @@ function plSheet(e){
     ${booth&&rows.length>1?`<div><div class="sectionlabel" style="margin-bottom:6px">รายวัน</div><table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr>${th("วันที่")}${th("ยอดขาย (inc. VAT)",1)}${th("Food cost",1)}${th("ค่าใช้จ่ายอื่น",1)}${th("กำไร/ขาดทุน",1)}${th("%",1)}</tr></thead><tbody>
       ${[...rows,...(A.xc?[{d:"extra",c:A.xc}]:[])].map(r=>`<tr>${td(r.d==="extra"?"ค่าใช้จ่ายเพิ่มเติม":dLabel(r.d))}${r.c?td(fmt(r.c.gross),1)+td(fmt(r.c.cogs),1)+td(fmt(r.c.other),1)+td(`<span style="color:${r.c.np<0?"var(--bad)":"var(--good)"}">${fmt(r.c.np)}</span>`,1)+td(pct(r.c.np,r.c.net),1):`<td colspan="5" style="padding:6px 8px;border-top:1px solid var(--line);color:var(--muted)">ยังไม่กรอก</td>`}</tr>`).join("")}
     </tbody></table></div>`:""}
+    ${S.brand==="tsc"?(()=>{const mx={};Object.entries(S.pl).forEach(([k,v])=>addMix(mx,mixOf(effPL(e,k,v).sales)));return catPanel(mx,"สัดส่วนยอดขาย: เครื่องดื่ม vs Merchandise","ยอดขาย (inc. VAT) แยกตามประเภทสินค้า",true)})():""}
     ${booth&&mlist.length?mixPanel(e,rows,true):""}
     ${mlist.length?`<div><div class="sectionlabel" style="margin-bottom:6px">ยอดขายตามเมนู</div><table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr>${th("เมนู")}${th("ราคา",1)}${th("จำนวน",1)}${th("ยอดขาย",1)}${th("COGS",1)}${th("Mix %",1)}</tr></thead><tbody>
       ${mlist.map(m=>`<tr>${td(esc(m.name))}${td(fmt(m.price),1)}${td(fmt(m.qty),1)}${td(fmt(m.amt),1)}${td(fmt(m.cogs,2),1)}${td(pct(m.amt,sum.gross-(booth?0:0)),1)}</tr>`).join("")}
@@ -1634,6 +1635,7 @@ function rangeSheet(f,t0){
   <div style="padding:20px 28px;display:flex;flex-direction:column;gap:14px">
     <div style="display:flex;gap:12px">${[["จำนวนบูธ",`${fmt(t.booth)} งาน · ${fmt(t.boothDays)} วัน`],["Catering",`${fmt(t.cat)} งาน`],["Target / มูลค่างาน","฿"+fmt(t.tg)],["ยอดขาย (inc. VAT)","฿"+fmt(t.g)],["กำไร/ขาดทุนสุทธิ","฿"+fmt(t.np)+(t.net?` (${pct(t.np,t.net)})`:"")]].map(([l,v],i)=>`<div style="flex:1;border:1px solid var(--line);border-radius:10px;padding:10px 12px">
       <div style="font-size:11px;color:var(--muted)">${l}</div><div style="font-family:var(--f-num);font-size:16px;font-weight:600;${i===4?`color:${t.np<0?"var(--bad)":"var(--good)"}`:""}">${v}</div></div>`).join("")}</div>
+    ${S.brand==="tsc"?(()=>{const mx={};rows.forEach(r=>{if(r.a&&r.a.mix)addMix(mx,r.a.mix)});return catPanel(mx,"สัดส่วนยอดขาย: เครื่องดื่ม vs Merchandise","ยอดขาย (inc. VAT) ช่วงที่เลือก แยกตามประเภทสินค้า",true)})():""}
     ${rows.length?`<table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr>${th("#",1)}${th("วันที่ (ในช่วง)")}${th("งาน / สถานที่")}${th("รูปแบบ")}${th("Target / มูลค่างาน",1)}${th("ยอดขาย (inc. VAT)",1)}${th("กำไร/ขาดทุน",1)}${th("%",1)}</tr></thead><tbody>
       ${rows.map((r,i)=>`<tr>${td(i+1,R)}${td(datesText(r.days)+(r.days.length>1?`<div style="color:var(--muted);font-size:11px">${r.days.length} วัน</div>`:""))}${td(`<b>${esc(r.e.customer)}</b><div style="color:var(--muted);font-size:11px">${esc(r.e.venue)}</div>`)}${td(esc(r.e.format))}
         ${td(fmt(r.tg),R)}${td(r.a?fmt(r.a.gross):"–",R)}${td(r.a?`<span style="color:${n(r.a.np)<0?"var(--bad)":"var(--good)"};font-weight:600">${fmt(r.a.np)}</span>`:"–",R)}${td(r.a?pct(r.a.np,r.a.net):"–",R)}</tr>`).join("")}
@@ -1661,6 +1663,7 @@ function summarySheet(){
   <div style="padding:20px 28px;display:flex;flex-direction:column;gap:14px">
     <div style="display:flex;gap:12px">${[["Target / มูลค่างาน",tot.tg],["ยอดขาย (inc. VAT)",tot.g],["กำไร/ขาดทุนสุทธิ",tot.np]].map(([l,v],i)=>`<div style="flex:1;border:1px solid var(--line);border-radius:10px;padding:10px 12px">
       <div style="font-size:11px;color:var(--muted)">${l}</div><div style="font-family:var(--f-num);font-size:18px;font-weight:600;${i===2?`color:${tot.np<0?"var(--bad)":"var(--good)"}`:""}">฿${fmt(v)}</div></div>`).join("")}</div>
+    ${S.brand==="tsc"?(()=>{const mx={};evs.forEach(e=>{if(e.status!=="cancelled"&&e.actual&&e.actual.mix)addMix(mx,e.actual.mix)});return catPanel(mx,"สัดส่วนยอดขาย: เครื่องดื่ม vs Merchandise","ยอดขาย (inc. VAT) ทุกงาน แยกตามประเภทสินค้า",true)})():""}
     <table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr>${th("#",1)}${th("วันที่")}${th("งาน / สถานที่")}${th("รูปแบบ")}${th("สถานะ")}${th("Target / มูลค่างาน",1)}${th("ยอดขาย (inc. VAT)",1)}${th("กำไร/ขาดทุน",1)}${th("%",1)}</tr></thead>
     <tbody>${rows}<tr><td colspan="5" style="padding:8px;font-weight:700;background:var(--soft)">รวม (ไม่รวมงานที่ยกเลิก)</td><td style="${R2}">${fmt(tot.tg)}</td><td style="${R2}">${fmt(tot.g)}</td>
       <td style="${R2};color:${tot.np<0?"var(--bad)":"var(--good)"}">${fmt(tot.np)}</td><td style="${R2}">${pct(tot.np,tot.net)}</td></tr></tbody></table>
