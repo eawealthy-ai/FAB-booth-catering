@@ -545,6 +545,17 @@ function feasPanel(e,c){
   </div></div>`;
 }
 function menuCost(m){return (m?.bom||[]).reduce((a,b)=>a+n(b.qty)*n(b.unitCost),0)}
+const CATS=[["bev","เครื่องดื่ม","#4a63d8"],["merch","Merchandise","#d4af5a"],["other","อื่น ๆ","#b9bdc6"]];
+function salesCat(x){const m=x.menuId?S.menus.find(mm=>mm.id===x.menuId):null;if(m&&m.category)return m.category;if(/แก้ว|merch|tumbler|ทัมเบลอร์/i.test(x.name||""))return "merch";return m?"bev":"other"}
+function mixOf(sales){const o={bev:{g:0,q:0},merch:{g:0,q:0},other:{g:0,q:0}};(sales||[]).forEach(x=>{const q=n(x.qty);if(!q)return;const c=o[salesCat(x)]||o.other;c.g+=q*n(x.price);c.q+=q});return o}
+function addMix(a,b){if(!b)return a;for(const k in b){a[k]=a[k]||{g:0,q:0};a[k].g+=n(b[k].g);a[k].q+=n(b[k].q)}return a}
+function catPanel(mix,title,sub){const tot=CATS.reduce((a,[k])=>a+(mix[k]?.g||0),0);if(!tot)return "";
+  const parts=CATS.filter(([k])=>mix[k]&&mix[k].g).map(([k,l,c])=>({l,v:mix[k].g,q:mix[k].q,c}));
+  return `<section class="panel" style="display:flex;flex-direction:column;gap:12px"><div><h2 style="margin:0">${title}</h2><div class="muted" style="font-size:.85rem">${sub}</div></div>
+    <div style="display:flex;flex-wrap:wrap;gap:18px;align-items:center">${pieSvg(parts,180,["ยอดขาย","฿"+fmt(tot)])}
+    <div style="flex:1 1 240px;min-width:0">${parts.map((p,i)=>`<div style="display:grid;grid-template-columns:12px minmax(0,1fr) auto;gap:8px;align-items:center;padding:7px 0;border-top:${i?"1px solid var(--line)":"0"}">
+      <span style="width:12px;height:12px;border-radius:3px;background:${p.c}"></span><span><b>${p.l}</b><span class="muted"> · ${fmt(p.q)} ชิ้น</span></span>
+      <span class="num" style="white-space:nowrap;text-align:right">${fmt(p.v)} <b style="display:inline-block;min-width:48px">${(p.v/tot*100).toFixed(1)}%</b></span></div>`).join("")}</div></div></section>`}
 function menuFor(line){return S.menus.find(m=>m.id===line.menuId)||S.menus.find(m=>m.name===line.name)}
 function defaultPL(e){
   const days=sortedDates(e).length||1;
@@ -1177,6 +1188,7 @@ function viewEvent(){
     ${S.day?dayPL(e,S.day):`<div class="empty">ยังไม่ได้กำหนดวันที่จัดงาน</div>`}
   </section>`:""}
   ${tab==="pl"?(()=>{const A=plAgg(e);return (isBooth(e)?plCards(e,rows,A.sum):"")+((A.done||A.xc)?plStatement(e,A):"")+extraPanel(e)})():""}
+  ${tab==="pl"&&S.brand==="tsc"?(()=>{const mx={};Object.entries(S.pl).forEach(([k,v])=>addMix(mx,mixOf(effPL(e,k,v).sales)));return catPanel(mx,"สัดส่วนยอดขาย: เครื่องดื่ม vs Merchandise","ยอดขาย (inc. VAT) แยกตามประเภทสินค้า")})():""}
   ${tab==="pl"&&isBooth(e)?mixPanel(e,rows,false):""}
   ${tab==="pl"&&rows.some(r=>r.c)?`<section style="display:flex;flex-direction:column;gap:10px"><h2>กำไรขาดทุนรายวัน</h2>
     <div class="tbl-wrap"><table><thead><tr><th>วันที่</th><th class="r">ยอดขาย (inc. VAT)</th><th class="r">COGS</th><th class="r">GP</th><th class="r">ค่าใช้จ่ายอื่น</th><th class="r">กำไรสุทธิ</th><th class="r">%</th></tr></thead><tbody>
@@ -1258,7 +1270,8 @@ function rollupActual(e){
   Object.entries(S.pl).forEach(([k,v])=>{const c=calcPL(e,effPL(e,k,v)),dk=k==="event"?(ds[0]||""):k==="extra"?(ds[ds.length-1]||""):k,ym=dk.slice(0,7),cnt=k==="extra"?0:1;
     const m=act.byMonth[ym]||(act.byMonth[ym]={gross:0,net:0,cogs:0,np:0,days:0});
     const dd=act.byDay[dk]||(act.byDay[dk]={gross:0,net:0,cogs:0,np:0,days:0});
-    for(const o of[act,m,dd]){o.gross+=c.gross;o.net+=c.net;o.cogs+=c.cogs;o.np+=c.np;o.days+=cnt}});
+    const mx=mixOf(effPL(e,k,v).sales);
+    for(const o of[act,m,dd]){o.gross+=c.gross;o.net+=c.net;o.cogs+=c.cogs;o.np+=c.np;o.days+=cnt;o.mix=addMix(o.mix||{},mx)}});
   for(const o of[act,...Object.values(act.byMonth),...Object.values(act.byDay)])for(const k of["gross","net","cogs","np"])o[k]=r2(o[k]);
   return act;
 }
@@ -1543,7 +1556,7 @@ function rangeRows(f,t,evs){
     if(booth?!inR.length:!(ds[0]&&ds[0]>=f&&ds[0]<=t))return null;
     const tg=booth?n(e.feas?.salesPerDay)*inR.length:eventTotal(e);
     let a=null;const A=e.actual;
-    if(A?.byDay){const keys=booth?inR:[ds[0]];a=keys.reduce((s2,k)=>{const v=A.byDay[k];if(v){s2.gross+=n(v.gross);s2.net+=n(v.net);s2.cogs+=n(v.cogs);s2.np+=n(v.np);s2.days+=n(v.days)}return s2},{gross:0,net:0,cogs:0,np:0,days:0});if(!a.days)a=null}
+    if(A?.byDay){const keys=booth?inR:[ds[0]];a=keys.reduce((s2,k)=>{const v=A.byDay[k];if(v){s2.gross+=n(v.gross);s2.net+=n(v.net);s2.cogs+=n(v.cogs);s2.np+=n(v.np);s2.days+=n(v.days);if(v.mix)s2.mix=addMix(s2.mix||{},v.mix)}return s2},{gross:0,net:0,cogs:0,np:0,days:0});if(!a.days)a=null}
     else if(A&&n(A.days)&&ds.every(d=>d>=f&&d<=t))a=A;
     return {e,booth,days:booth?inR:ds,tg,a};
   }).filter(Boolean).sort((x,y)=>x.days[0].localeCompare(y.days[0]));
@@ -1588,6 +1601,7 @@ function viewDash(){
     ${card("กำไร/ขาดทุนสุทธิ","฿"+fmt(t.np),t.net?`${pct(t.np,t.net)} ของยอดขายก่อน VAT`:"ยังไม่มียอดขาย",t.np<0?"neg":t.np>0?"pos":"")}
     ${card("กรอกยอดแล้ว",`${t.done}/${rows.length} งาน`,t.net?`Food cost ${pct(t.cogs,t.net)}`:"")}
   </div>
+  ${S.brand==="tsc"?(()=>{const mx={};let miss=0;rows.forEach(r=>{if(r.a){if(r.a.mix)addMix(mx,r.a.mix);else miss++}});return catPanel(mx,"สัดส่วนยอดขาย: เครื่องดื่ม vs Merchandise",`ยอดขาย (inc. VAT) ช่วงที่เลือก แยกตามประเภทสินค้า${miss?` · ${miss} งานยังไม่มีข้อมูลแยกประเภท`:""}`)})():""}
   ${rows.length?`<section class="panel" style="display:flex;flex-direction:column;gap:10px">
     <div class="row" style="justify-content:space-between"><h2>ยอดขายเทียบ Target</h2><div class="row muted" style="font-size:.8rem;gap:12px">
       <span><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--brand-2);vertical-align:middle"></span> ยอดขาย (inc. VAT)</span>
